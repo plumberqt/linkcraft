@@ -13,7 +13,7 @@
         <img src="../icons/icon32.png" alt="LinkCraft" width="24" height="24" />
         <div>
           <div class="title">LinkCraft</div>
-          <div class="sub">Free BYOK · 2026 LinkedIn Skills</div>
+          <div class="sub">Free BYOK · LinkedIn &amp; X</div>
         </div>
       </div>
       <label class="switch" title="Enable/Disable Extension">
@@ -22,32 +22,55 @@
       </label>
     </header>
 
+    <section class="card li-card">
+      <div class="row-between">
+        <span class="label">LinkedIn Account</span>
+        <span id="li-badge" class="badge">Disconnected</span>
+      </div>
+      <div id="li-member-name" class="li-member">Not signed in / synced yet</div>
+      <div class="li-actions">
+        <button id="btn-li-connect" class="btn-sm primary" type="button">Connect / Login LinkedIn</button>
+        <button id="btn-li-sync" class="btn-sm sec" type="button">Sync Tab</button>
+      </div>
+    </section>
+
     <section class="stats-grid">
-      <div class="stat"><span id="stat-comments">0</span><small>Comments</small></div>
       <div class="stat"><span id="stat-posts">0</span><small>Posts</small></div>
+      <div class="stat"><span id="stat-articles">0</span><small>Articles</small></div>
+      <div class="stat"><span id="stat-comments">0</span><small>Comments</small></div>
       <div class="stat"><span id="stat-dms">0</span><small>DMs</small></div>
-      <div class="stat"><span id="stat-x">0</span><small>X Replies</small></div>
+    </section>
+
+    <section class="card">
+      <div class="row-between"><span class="label">Quick LinkedIn Activity</span></div>
+      <div class="quick-grid">
+        <button id="qa-post" class="btn-sm sec" type="button">✍ Write Post</button>
+        <button id="qa-article" class="btn-sm sec" type="button">📰 Write Article</button>
+        <button id="qa-feed" class="btn-sm sec" type="button">🔍 Analyze Feed</button>
+        <button id="qa-dm" class="btn-sm sec" type="button">💬 Open DMs</button>
+      </div>
     </section>
 
     <section class="card">
       <div class="row-between">
-        <span class="label">Active Provider</span>
+        <span class="label">Active AI Provider</span>
         <span id="key-badge" class="badge">Check Key</span>
       </div>
       <select id="provider-select"></select>
     </section>
 
     <section class="card toggles">
-      <label class="chk"><span>LinkedIn Comment Wand</span><input type="checkbox" id="f-comments" /></label>
-      <label class="chk"><span>LinkedIn DM Wand</span><input type="checkbox" id="f-dms" /></label>
-      <label class="chk"><span>LinkedIn Studio Drawer</span><input type="checkbox" id="f-drawer" /></label>
-      <label class="chk"><span>Editor Selection Bar</span><input type="checkbox" id="f-sel" /></label>
+      <label class="chk"><span>Feed Post Analyze &amp; Comment</span><input type="checkbox" id="f-feed" /></label>
+      <label class="chk"><span>Comment &amp; Reply Wands</span><input type="checkbox" id="f-comments" /></label>
+      <label class="chk"><span>DM Reply Assistant</span><input type="checkbox" id="f-dms" /></label>
+      <label class="chk"><span>Post / Article Studio Drawer</span><input type="checkbox" id="f-drawer" /></label>
+      <label class="chk"><span>Editor Selection Toolbar</span><input type="checkbox" id="f-sel" /></label>
       <label class="chk"><span>X / Twitter `/` Menu</span><input type="checkbox" id="f-x" /></label>
     </section>
 
     <footer class="actions">
       <button id="btn-open-drawer" class="btn primary" type="button">Open Studio Drawer</button>
-      <button id="btn-open-options" class="btn secondary" type="button">API Keys & Voice Studio</button>
+      <button id="btn-open-options" class="btn secondary" type="button">API Keys, OAuth &amp; Voice Studio</button>
     </footer>
   </div>
   <script src="../shared/storage.js"></script>

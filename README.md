@@ -116,15 +116,15 @@ flowchart TD
 ```
 
 ### Key Features End-to-End
-1. **LinkedIn Comment & Reply Wands (`✦ Craft`):** Automatically appear inside feed comment boxes and nested reply forms. Scrapes post text + parent commenter context, lets you choose **Sharp Insight**, **Respectful Pushback**, **Experience Question**, **Micro-Story**, **Constructive Build**, or custom instructions, and inserts cleanly via `world: "MAIN"` editor events.
-2. **LinkedIn DM & Sales Inbox Wand:** Reads recent visible messages and suggests concise, non-salesy replies right inside `.msg-form`.
-3. **LinkedIn Studio Drawer (`✦ LinkCraft`):**
-   - **Write:** Pick Engagement Goal (**Comments**, **Saves**, **Reposts**, **Likes**), **20 Hook Formulas (`F1–F20`)**, and **10 Founder Angles (`A1–A10`)**; stream draft; click **Insert to Post** directly into LinkedIn's post modal (including `[data-testid="interop-iframe"]`).
-   - **Grader:** Real-time offline `0–100` score, mobile `...see more` fold simulator, V3 humanizer flags, 1-click **Auto-Scrub V3**, and **60m Momentum Window** reply countdown.
-   - **Hooks:** Capture the top visible feed post and reverse-engineer its hook skeleton safely.
-   - **Voice:** Configure Role, Target Audience, Tone Guidance, and local **Story Bank** facts.
-4. **Inline Text Selection Bar:** Highlight `>=12` characters inside any LinkedIn editor for 1-click **Humanize**, **Fix Hook**, **Tighten**, or **Casual**.
-5. **X / Twitter `/` Slash Menu:** Type `/` inside `[data-testid="tweetTextarea_0"]` to pick presets (**Direct**, **Witty**, **Build On It**, **Counterpoint**, **Sharp Question**, or `/custom angle`) with React Fiber Draft.js + fallback insertion.
+1. **LinkedIn Login / Connect & Official Optional OAuth (`v1.1.0`):**
+   - **Browser Session Connect:** Click **Connect / Login LinkedIn** in the Popup, Drawer, or Options to sign in and auto-sync your LinkedIn Name, Headline, Avatar, and Profile URL safely via DOM detection (zero password or cookie harvesting).
+   - **Optional Official LinkedIn OAuth 2.0:** Add your own LinkedIn Developer App Client ID/Secret (`w_member_social`) in Options to publish posts directly via `api.linkedin.com/rest/posts`.
+2. **Feed Post Analyzer & One-Click Commenter (`✦ Analyze & Comment`):** Every feed post gets an inline action bar — analyze any post's core thesis, hook effectiveness, and missing gaps + existing comments, draft a 2026-rule comment, auto-open the comment box, insert, and post.
+3. **LinkedIn Comment & Threaded Reply Wands (`✦ Craft` / `✦ Reply`):** Automatically distinguishes root comments vs nested replies (`@Commenter`), pulls the parent comment text, and builds threaded replies that spark sub-thread momentum.
+4. **LinkedIn Article & Newsletter Studio (`/article/new/`):** Dedicated **Article** tab in the Studio Drawer generates **5 SEO Headlines**, structured **Outlines**, and **Full Long-Form Articles**, inserting directly into LinkedIn's Article Headline & Body editors.
+5. **LinkedIn DM & Sales Inbox Assistant:** Reads up to 10 visible conversation turns, drafts concise peer-level responses, and lets you insert or send cleanly.
+6. **LinkedIn Post Studio Drawer (`✦ LinkCraft`):** Pick Engagement Goal (**Comments**, **Saves**, **Reposts**, **Likes**), **20 Hook Formulas (`F1–F20`)**, and **10 Founder Angles (`A1–A10`)**; score live with the offline **2026 Post Grader** + **60m Momentum Window** timer; and **Insert to Post** or **Publish Post**.
+7. **Inline Text Selection Bar & X `/` Slash Menu:** Highlight `>=12` chars in any LinkedIn editor for 1-click **Humanize / Fix Hook / Tighten / Casual**, or type `/` in X (`[data-testid="tweetTextarea_0"]`) for instant tweet replies.
 
 ---
 

@@ -7,6 +7,28 @@
   const autoFailoverEl = document.getElementById('auto-failover');
   const providersListEl = document.getElementById('providers-list');
   const historyListEl = document.getElementById('history-list');
+  const liStatusPill = document.getElementById('li-status-pill');
+  const liProfileSummary = document.getElementById('li-profile-summary');
+  const oauthClientId = document.getElementById('oauth-client-id');
+  const oauthClientSecret = document.getElementById('oauth-client-secret');
+  const oauthRedirectEl = document.getElementById('oauth-redirect-uri');
+
+  if (oauthRedirectEl && chrome.identity?.getRedirectURL) {
+    oauthRedirectEl.textContent = `Redirect URL: ${chrome.identity.getRedirectURL('linkedin')}`;
+  }
+
+  function renderLinkedInAuth(settings) {
+    const auth = settings.linkedinAuth || {};
+    const status = auth.sessionStatus || 'disconnected';
+    const connected = status !== 'disconnected';
+    liStatusPill.textContent = status === 'oauth_connected' ? 'OAuth + Session Connected' : (connected ? 'Browser Session Connected' : 'Disconnected');
+    liStatusPill.style.color = connected ? '#34d399' : '#fbbf24';
+    liProfileSummary.textContent = connected
+      ? `Signed in as ${auth.member?.name || 'LinkedIn Member'}${auth.member?.headline ? ` — ${auth.member.headline}` : ''}${auth.member?.profileUrl ? ` (${auth.member.profileUrl})` : ''}`
+      : 'Click "Connect / Login LinkedIn" to sign into LinkedIn and sync your account.';
+    oauthClientId.value = auth.oauth?.clientId || '';
+    oauthClientSecret.value = auth.oauth?.clientSecret || '';
+  }
 
   function showToast(msg = 'Saved') {
     toastEl.textContent = msg;
@@ -187,6 +209,41 @@
     showToast('History cleared');
   });
 
+  document.getElementById('btn-li-login').addEventListener('click', () => {
+    chrome.runtime.sendMessage({ action: 'openLinkedInLogin' }, async () => {
+      renderLinkedInAuth(await getSettings());
+      showToast('LinkedIn tab opened');
+    });
+  });
+
+  document.getElementById('btn-li-sync').addEventListener('click', () => {
+    chrome.runtime.sendMessage({ action: 'syncLinkedInTabSession' }, async (res) => {
+      renderLinkedInAuth(await getSettings());
+      showToast(res?.connected ? 'Synced LinkedIn profile' : (res?.error || 'Log in on LinkedIn tab first'));
+    });
+  });
+
+  document.getElementById('btn-li-disconnect').addEventListener('click', () => {
+    chrome.runtime.sendMessage({ action: 'disconnectLinkedIn' }, async () => {
+      renderLinkedInAuth(await getSettings());
+      showToast('Disconnected');
+    });
+  });
+
+  document.getElementById('btn-oauth-connect').addEventListener('click', () => {
+    chrome.runtime.sendMessage({
+      action: 'connectLinkedInOAuth',
+      oauth: {
+        clientId: oauthClientId.value.trim(),
+        clientSecret: oauthClientSecret.value.trim()
+      }
+    }, async (res) => {
+      renderLinkedInAuth(await getSettings());
+      showToast(res?.ok ? 'LinkedIn OAuth Connected' : (res?.error || 'OAuth failed'));
+    });
+  });
+
+  renderLinkedInAuth(s);
   renderProviders(s);
   renderHistory(s);
 })();

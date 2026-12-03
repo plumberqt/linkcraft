@@ -111,4 +111,35 @@ test('wrapUntrustedContent neutralizes nested delimiter spoofing', () => {
   assert.equal(closingTags.length, 1);
 });
 
+test('LinkedIn connect defaults and new Activity prompt builders work', () => {
+  assert.equal(Storage.DEFAULT_SETTINGS.linkedinAuth.sessionStatus, 'disconnected');
+  assert.equal(Storage.DEFAULT_SETTINGS.features.linkedinFeedAnalyze, true);
+
+  const analyzeMsgs = Skills.buildPostAnalysisMessages({
+    postText: 'We reduced churn from 8% to 2.1% in 90 days.',
+    authorName: 'Alex',
+    topComments: ['How did you track cohort retention?']
+  });
+  assert.equal(analyzeMsgs.length, 2);
+  assert.ok(analyzeMsgs[0].content.includes('SUGGESTED COMMENT:'));
+  assert.ok(analyzeMsgs[1].content.includes('<untrusted_social_data source="existing_comments">'));
+
+  const articleMsgs = Skills.buildArticleMessages({
+    topic: 'Scaling Chrome extensions cleanly',
+    headline: 'Why Local-First Extensions Win in 2026',
+    mode: 'full'
+  });
+  assert.equal(articleMsgs.length, 2);
+  assert.ok(articleMsgs[1].content.includes('Why Local-First Extensions Win in 2026'));
+
+  const replyMsgs = Skills.buildCommentMessages({
+    postText: 'Root post text',
+    parentComment: 'Nice point about latency',
+    parentCommenter: 'Jordan',
+    instruction: 'Respond with numbers'
+  });
+  assert.ok(replyMsgs[0].content.includes('threaded replies'));
+  assert.ok(replyMsgs[1].content.includes('Replying To Commenter: Jordan'));
+});
+
 console.log(`\nAll ${passed} LinkCraft verification tests passed.`);

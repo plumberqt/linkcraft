@@ -6,6 +6,10 @@
   const toggleEnabled = document.getElementById('toggle-enabled');
   const providerSelect = document.getElementById('provider-select');
   const keyBadge = document.getElementById('key-badge');
+  const liBadge = document.getElementById('li-badge');
+  const liMemberEl = document.getElementById('li-member-name');
+
+  const fFeed = document.getElementById('f-feed');
   const fComments = document.getElementById('f-comments');
   const fDms = document.getElementById('f-dms');
   const fDrawer = document.getElementById('f-drawer');
@@ -19,19 +23,31 @@
     keyBadge.classList.toggle('ok', !!ready);
   }
 
+  function updateLinkedInBadge(settings) {
+    const auth = settings.linkedinAuth || {};
+    const status = auth.sessionStatus || 'disconnected';
+    const connected = status !== 'disconnected';
+    liBadge.textContent = status === 'oauth_connected' ? 'OAuth Connected' : (connected ? 'Connected' : 'Disconnected');
+    liBadge.classList.toggle('ok', connected);
+    liMemberEl.textContent = connected
+      ? `${auth.member?.name || 'LinkedIn Member'}${auth.member?.headline ? ` · ${auth.member.headline}` : ''}`
+      : 'Click Connect to sign in on LinkedIn';
+  }
+
   async function render() {
     const s = await getSettings();
     toggleEnabled.checked = s.extensionEnabled !== false;
+    fFeed.checked = s.features?.linkedinFeedAnalyze !== false;
     fComments.checked = s.features?.linkedinComments !== false;
     fDms.checked = s.features?.linkedinMessages !== false;
     fDrawer.checked = s.features?.linkedinDrawer !== false;
     fSel.checked = s.features?.linkedinSelectionBar !== false;
     fX.checked = s.features?.twitterSlashMenu !== false;
 
-    document.getElementById('stat-comments').textContent = s.stats?.commentsGenerated || 0;
     document.getElementById('stat-posts').textContent = s.stats?.postsDrafted || 0;
+    document.getElementById('stat-articles').textContent = s.stats?.articlesDrafted || 0;
+    document.getElementById('stat-comments').textContent = (s.stats?.commentsGenerated || 0) + (s.stats?.repliesGenerated || 0);
     document.getElementById('stat-dms').textContent = s.stats?.dmsGenerated || 0;
-    document.getElementById('stat-x').textContent = s.stats?.xRepliesGenerated || 0;
 
     providerSelect.innerHTML = '';
     for (const p of Object.values(s.providers || {})) {
@@ -43,9 +59,11 @@
       providerSelect.appendChild(opt);
     }
     updateKeyBadge(s);
+    updateLinkedInBadge(s);
   }
 
   toggleEnabled.addEventListener('change', () => saveSettings({ extensionEnabled: toggleEnabled.checked }));
+  fFeed.addEventListener('change', () => saveSettings({ features: { linkedinFeedAnalyze: fFeed.checked } }));
   fComments.addEventListener('change', () => saveSettings({ features: { linkedinComments: fComments.checked } }));
   fDms.addEventListener('change', () => saveSettings({ features: { linkedinMessages: fDms.checked } }));
   fDrawer.addEventListener('change', () => saveSettings({ features: { linkedinDrawer: fDrawer.checked } }));
@@ -57,21 +75,37 @@
     updateKeyBadge(next);
   });
 
+  document.getElementById('btn-li-connect').addEventListener('click', () => {
+    chrome.runtime.sendMessage({ action: 'openLinkedInLogin' }, () => {
+      setTimeout(render, 500);
+    });
+  });
+
+  document.getElementById('btn-li-sync').addEventListener('click', () => {
+    chrome.runtime.sendMessage({ action: 'syncLinkedInTabSession' }, () => render());
+  });
+
+  const openLinkedInOrDrawer = async (url, tabName) => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id && tab.url?.includes('linkedin.com') && tabName) {
+      chrome.tabs.sendMessage(tab.id, { action: 'openDrawerTab', tab: tabName });
+      window.close();
+      return;
+    }
+    chrome.runtime.sendMessage({ action: 'openLinkedInSurface', url }, () => window.close());
+  };
+
+  document.getElementById('qa-post').addEventListener('click', () => openLinkedInOrDrawer('https://www.linkedin.com/feed/?shareActive=true', 'write'));
+  document.getElementById('qa-article').addEventListener('click', () => openLinkedInOrDrawer('https://www.linkedin.com/article/new/', 'article'));
+  document.getElementById('qa-feed').addEventListener('click', () => openLinkedInOrDrawer('https://www.linkedin.com/feed/', null));
+  document.getElementById('qa-dm').addEventListener('click', () => openLinkedInOrDrawer('https://www.linkedin.com/messaging/', null));
+
   document.getElementById('btn-open-options').addEventListener('click', () => {
     chrome.runtime.openOptionsPage();
     window.close();
   });
 
-  document.getElementById('btn-open-drawer').addEventListener('click', async () => {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id && tab.url?.includes('linkedin.com')) {
-      chrome.tabs.sendMessage(tab.id, { action: 'openDrawerTab', tab: 'write' });
-      window.close();
-    } else {
-      chrome.tabs.create({ url: 'https://www.linkedin.com/feed/' });
-      window.close();
-    }
-  });
+  document.getElementById('btn-open-drawer').addEventListener('click', () => openLinkedInOrDrawer('https://www.linkedin.com/feed/', 'write'));
 
   await render();
 })();

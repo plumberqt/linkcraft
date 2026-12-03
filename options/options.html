@@ -20,6 +20,34 @@
     </header>
 
     <main class="grid">
+      <section class="panel full">
+        <div class="panel-hdr">
+          <h2>0. LinkedIn Account Connection (Session &amp; Optional Official OAuth)</h2>
+          <span id="li-status-pill" class="badge">Disconnected</span>
+        </div>
+        <p class="hint">Connect via your logged-in Chrome LinkedIn session (instant, works for Posts, Articles, Comments, Replies &amp; DMs) or optionally add your own LinkedIn Developer App for direct REST publishing (`w_member_social`).</p>
+        <div class="row-2" style="margin-bottom:10px;">
+          <div>
+            <div id="li-profile-summary" class="hint" style="margin-bottom:8px;color:#e2e8f0;">No LinkedIn session synced yet.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btn-li-login" class="btn primary" type="button">Connect / Login LinkedIn</button>
+              <button id="btn-li-sync" class="btn sec" type="button">Sync Open Tab</button>
+              <button id="btn-li-disconnect" class="btn sec" type="button">Disconnect</button>
+            </div>
+          </div>
+          <div class="form-stack">
+            <div class="row-2">
+              <label><span>LinkedIn OAuth Client ID (Optional)</span><input type="text" id="oauth-client-id" placeholder="LinkedIn App Client ID" /></label>
+              <label><span>LinkedIn OAuth Client Secret</span><input type="password" id="oauth-client-secret" placeholder="LinkedIn App Secret" /></label>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button id="btn-oauth-connect" class="btn sec" type="button">Connect Official OAuth</button>
+              <span id="oauth-redirect-uri" class="hint" style="margin:0;"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="panel">
         <div class="panel-hdr">
           <h2>1. Multi-Provider BYOK Keys</h2>

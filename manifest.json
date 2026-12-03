@@ -2,17 +2,20 @@
   "manifest_version": 3,
   "name": "LinkCraft — Free LinkedIn & X AI Assistant",
   "short_name": "LinkCraft",
-  "version": "1.0.0",
-  "description": "Free, unlimited BYOK LinkedIn & X assistant powered by 2026 LinkedIn heuristics, V3 humanizer, and 20 proven hook formulas.",
+  "version": "1.1.0",
+  "description": "Free, unlimited BYOK LinkedIn & X assistant with LinkedIn connect, post/article studio, feed post analyzer, comment/DM replies, 2026 heuristics, and V3 humanizer.",
   "permissions": [
     "storage",
     "activeTab",
     "tabs",
-    "clipboardWrite"
+    "clipboardWrite",
+    "identity",
+    "scripting"
   ],
   "host_permissions": [
     "https://www.linkedin.com/*",
     "https://linkedin.com/*",
+    "https://api.linkedin.com/*",
     "https://x.com/*",
     "https://twitter.com/*",
     "https://www.twitter.com/*",

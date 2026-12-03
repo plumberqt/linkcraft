@@ -100,7 +100,26 @@
       linkedinMessages: true,
       linkedinDrawer: true,
       linkedinSelectionBar: true,
+      linkedinFeedAnalyze: true,
       twitterSlashMenu: true
+    },
+    linkedinAuth: {
+      sessionStatus: 'disconnected', // 'disconnected' | 'browser_session' | 'oauth_connected'
+      member: {
+        name: '',
+        headline: '',
+        profileUrl: '',
+        avatarUrl: '',
+        sub: ''
+      },
+      lastSyncedAt: '',
+      oauth: {
+        clientId: '',
+        clientSecret: '',
+        accessToken: '',
+        expiresAt: 0,
+        personUrn: ''
+      }
     },
     activeProvider: 'openai',
     failoverOrder: ['openai', 'anthropic', 'gemini', 'groq', 'openrouter', 'custom'],
@@ -122,11 +141,16 @@
     stats: {
       date: new Date().toISOString().slice(0, 10),
       commentsGenerated: 0,
+      repliesGenerated: 0,
       postsDrafted: 0,
+      postsPublished: 0,
+      articlesDrafted: 0,
+      postsAnalyzed: 0,
       xRepliesGenerated: 0,
       dmsGenerated: 0
     },
-    draftHistory: []
+    draftHistory: [],
+    activityLog: []
   };
 
   function deepMerge(target, source) {
@@ -155,7 +179,11 @@
       merged.stats = {
         date: today,
         commentsGenerated: 0,
+        repliesGenerated: 0,
         postsDrafted: 0,
+        postsPublished: 0,
+        articlesDrafted: 0,
+        postsAnalyzed: 0,
         xRepliesGenerated: 0,
         dmsGenerated: 0
       };
@@ -179,7 +207,11 @@
       current.stats = {
         date: today,
         commentsGenerated: 0,
+        repliesGenerated: 0,
         postsDrafted: 0,
+        postsPublished: 0,
+        articlesDrafted: 0,
+        postsAnalyzed: 0,
         xRepliesGenerated: 0,
         dmsGenerated: 0
       };
@@ -202,6 +234,17 @@
     return saveSettings({ draftHistory: nextHistory });
   }
 
+  async function logActivity(entry) {
+    const current = await getSettings();
+    const item = {
+      id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: new Date().toISOString(),
+      ...entry
+    };
+    const nextLog = [item, ...(current.activityLog || [])].slice(0, 50);
+    return saveSettings({ activityLog: nextLog });
+  }
+
   const api = {
     DEFAULT_PROVIDERS,
     DEFAULT_COMMENT_PRESETS,
@@ -211,7 +254,8 @@
     getSettings,
     saveSettings,
     bumpStat,
-    saveDraftToHistory
+    saveDraftToHistory,
+    logActivity
   };
 
   root.LinkCraftStorage = api;

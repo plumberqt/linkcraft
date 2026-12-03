@@ -1,8 +1,9 @@
 importScripts('../shared/storage.js');
 
-const { getSettings, saveSettings, bumpStat, saveDraftToHistory } = globalThis.LinkCraftStorage;
+const { getSettings, saveSettings, bumpStat, saveDraftToHistory, logActivity } = globalThis.LinkCraftStorage;
 
 const PORT_NAME = 'linkcraft-stream';
+let pendingLoginTabId = null;
 
 function buildCandidateProviders(settings, requestedProvider) {
   const providers = settings.providers || {};
@@ -259,6 +260,126 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (tabId !== pendingLoginTabId || changeInfo.status !== 'complete') return;
+  const url = tab?.url || '';
+  if (/linkedin\.com\/(feed|in|mynetwork|messaging)/i.test(url)) {
+    pendingLoginTabId = null;
+    chrome.tabs.sendMessage(tabId, { action: 'syncLinkedInSession' }).catch(() => {});
+  }
+});
+
+async function startLinkedInOAuthFlow(oauthCfg) {
+  const clientId = (oauthCfg?.clientId || '').trim();
+  const clientSecret = (oauthCfg?.clientSecret || '').trim();
+  if (!clientId || !clientSecret) {
+    throw new Error('Enter both LinkedIn App Client ID and Client Secret first.');
+  }
+  const redirectUri = chrome.identity.getRedirectURL('linkedin');
+  const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const scope = encodeURIComponent('openid profile email w_member_social');
+  const authUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}&scope=${scope}`;
+
+  const callbackUrl = await chrome.identity.launchWebAuthFlow({
+    url: authUrl,
+    interactive: true
+  });
+
+  const parsed = new URL(callbackUrl);
+  const returnedState = parsed.searchParams.get('state');
+  const code = parsed.searchParams.get('code');
+  const err = parsed.searchParams.get('error_description') || parsed.searchParams.get('error');
+  if (err) throw new Error(err);
+  if (!code || returnedState !== state) throw new Error('OAuth state mismatch or missing authorization code.');
+
+  const body = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    client_id: clientId,
+    client_secret: clientSecret,
+    redirect_uri: redirectUri
+  });
+
+  const tokRes = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString()
+  });
+  const tokJson = await tokRes.json();
+  if (!tokRes.ok || !tokJson.access_token) {
+    throw new Error(tokJson.error_description || tokJson.error || `Token HTTP ${tokRes.status}`);
+  }
+
+  let userinfo = {};
+  try {
+    const meRes = await fetch('https://api.linkedin.com/v2/userinfo', {
+      headers: { Authorization: `Bearer ${tokJson.access_token}` }
+    });
+    if (meRes.ok) userinfo = await meRes.json();
+  } catch {
+    // ignore optional userinfo failure
+  }
+
+  const personUrn = userinfo.sub ? `urn:li:person:${userinfo.sub}` : '';
+  const next = await saveSettings({
+    linkedinAuth: {
+      sessionStatus: 'oauth_connected',
+      lastSyncedAt: new Date().toISOString(),
+      member: {
+        name: userinfo.name || '',
+        avatarUrl: userinfo.picture || '',
+        sub: userinfo.sub || ''
+      },
+      oauth: {
+        clientId,
+        clientSecret,
+        accessToken: tokJson.access_token,
+        expiresAt: Date.now() + ((tokJson.expires_in || 5184000) * 1000),
+        personUrn
+      }
+    }
+  });
+  await logActivity({ kind: 'linkedin_oauth', summary: `Connected OAuth (${userinfo.name || 'LinkedIn Member'})` });
+  return next.linkedinAuth;
+}
+
+async function publishLinkedInViaOAuth(text, visibility = 'PUBLIC') {
+  const settings = await getSettings();
+  const oauth = settings.linkedinAuth?.oauth || {};
+  if (!oauth.accessToken || Date.now() > (oauth.expiresAt || 0) || !oauth.personUrn) {
+    throw new Error('LinkedIn OAuth token is not connected or expired. Connect OAuth in Options or post via Browser Composer.');
+  }
+  const payload = {
+    author: oauth.personUrn,
+    commentary: text,
+    visibility,
+    distribution: {
+      feedDistribution: 'MAIN_FEED',
+      targetEntities: [],
+      thirdPartyDistributionChannels: []
+    },
+    lifecycleState: 'PUBLISHED',
+    isReshareDisabledByAuthor: false
+  };
+  const res = await fetch('https://api.linkedin.com/rest/posts', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${oauth.accessToken}`,
+      'Content-Type': 'application/json',
+      'X-Restli-Protocol-Version': '2.0.0',
+      'LinkedIn-Version': '202405'
+    },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`LinkedIn API HTTP ${res.status}: ${errText.slice(0, 220)}`);
+  }
+  await bumpStat('postsPublished');
+  await logActivity({ kind: 'post_published_api', summary: text.slice(0, 90) });
+  return { postId: res.headers.get('x-restli-id') || 'published' };
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
     switch (msg?.action) {
@@ -279,8 +400,79 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         sendResponse({ ok: true, draftHistory: next.draftHistory });
         break;
       }
+      case 'logActivity': {
+        const next = await logActivity(msg.entry || {});
+        sendResponse({ ok: true, activityLog: next.activityLog });
+        break;
+      }
       case 'openOptions': {
         await chrome.runtime.openOptionsPage();
+        sendResponse({ ok: true });
+        break;
+      }
+      case 'openLinkedInLogin': {
+        const tabs = await chrome.tabs.query({ url: ['https://www.linkedin.com/*', 'https://linkedin.com/*'] });
+        const existing = tabs.find((t) => !/\/login|\/uas\//.test(t.url || ''));
+        if (existing?.id) {
+          await chrome.tabs.update(existing.id, { active: true });
+          if (existing.windowId) await chrome.windows.update(existing.windowId, { focused: true });
+          const syncRes = await chrome.tabs.sendMessage(existing.id, { action: 'syncLinkedInSession' }).catch(() => null);
+          if (syncRes?.connected) {
+            sendResponse({ ok: true, status: 'already_connected', member: syncRes.member });
+            break;
+          }
+        }
+        const tab = await chrome.tabs.create({ url: 'https://www.linkedin.com/login', active: true });
+        pendingLoginTabId = tab.id;
+        sendResponse({ ok: true, status: 'opened_login', tabId: tab.id });
+        break;
+      }
+      case 'syncLinkedInTabSession': {
+        const tabs = await chrome.tabs.query({ url: ['https://www.linkedin.com/*', 'https://linkedin.com/*'] });
+        const target = tabs.find((t) => !/\/login|\/uas\//.test(t.url || '')) || tabs[0];
+        if (!target?.id) {
+          sendResponse({ ok: false, error: 'No open LinkedIn tab found.' });
+          break;
+        }
+        const res = await chrome.tabs.sendMessage(target.id, { action: 'syncLinkedInSession' }).catch(() => null);
+        sendResponse(res || { ok: false, error: 'Open LinkedIn tab not ready yet — refresh tab.' });
+        break;
+      }
+      case 'connectLinkedInOAuth': {
+        try {
+          const auth = await startLinkedInOAuthFlow(msg.oauth);
+          sendResponse({ ok: true, linkedinAuth: auth });
+        } catch (err) {
+          sendResponse({ ok: false, error: err.message });
+        }
+        break;
+      }
+      case 'disconnectLinkedIn': {
+        const next = await saveSettings({
+          linkedinAuth: {
+            sessionStatus: 'disconnected',
+            member: { name: '', headline: '', profileUrl: '', avatarUrl: '', sub: '' },
+            oauth: { accessToken: '', expiresAt: 0, personUrn: '' }
+          }
+        });
+        sendResponse({ ok: true, linkedinAuth: next.linkedinAuth });
+        break;
+      }
+      case 'publishLinkedInOAuth': {
+        try {
+          const res = await publishLinkedInViaOAuth(msg.text, msg.visibility);
+          sendResponse({ ok: true, ...res });
+        } catch (err) {
+          sendResponse({ ok: false, error: err.message });
+        }
+        break;
+      }
+      case 'openLinkedInSurface': {
+        const targetUrl = msg.url || 'https://www.linkedin.com/feed/';
+        if (msg.pendingAction) {
+          await chrome.storage.local.set({ linkcraftPendingAction: msg.pendingAction });
+        }
+        await chrome.tabs.create({ url: targetUrl, active: true });
         sendResponse({ ok: true });
         break;
       }
