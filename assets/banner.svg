@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0d14"/>
+      <stop offset="55%" stop-color="#14182b"/>
+      <stop offset="100%" stop-color="#1b1335"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="emerald" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="420" rx="20" fill="url(#bg)"/>
+  <circle cx="1040" cy="80" r="220" fill="#7c3aed" opacity="0.12"/>
+  <circle cx="160" cy="370" r="180" fill="#4f46e5" opacity="0.14"/>
+
+  <!-- Brand Mark -->
+  <rect x="64" y="54" width="64" height="64" rx="16" fill="url(#accent)"/>
+  <path d="M96 68 L101 85 L118 90 L101 95 L96 112 L91 95 L74 90 L91 85 Z" fill="#ffffff"/>
+  <circle cx="114" cy="72" r="4" fill="#ffffff"/>
+
+  <text x="148" y="84" fill="#ffffff" font-family="Segoe UI, Inter, sans-serif" font-size="36" font-weight="800">LinkCraft</text>
+  <text x="148" y="114" fill="#a5b4fc" font-family="Segoe UI, Inter, sans-serif" font-size="16" font-weight="600">Free, Unlimited BYOK LinkedIn &amp; X Assistant · Chrome MV3</text>
+
+  <!-- Main Headline -->
+  <text x="64" y="176" fill="#f8fafc" font-family="Segoe UI, Inter, sans-serif" font-size="24" font-weight="700">
+    Write human posts, grade hooks offline, and reply inline — with zero monthly paywalls.
+  </text>
+
+  <!-- 4 Feature Cards -->
+  <g font-family="Segoe UI, Inter, sans-serif">
+    <rect x="64" y="216" width="256" height="148" rx="14" fill="#171b2e" stroke="#2d3452" stroke-width="1.5"/>
+    <text x="84" y="248" fill="#a5b4fc" font-size="13" font-weight="700">01 · 2026 POST GRADER</text>
+    <text x="84" y="276" fill="#ffffff" font-size="17" font-weight="700">Offline 0–100 Scorer</text>
+    <text x="84" y="302" fill="#94a3b8" font-size="13">Mobile 140c / Desktop 210c</text>
+    <text x="84" y="322" fill="#94a3b8" font-size="13">fold preview, link &amp; tag check</text>
+    <rect x="84" y="336" width="96" height="6" rx="3" fill="url(#emerald)"/>
+
+    <rect x="336" y="216" width="256" height="148" rx="14" fill="#171b2e" stroke="#2d3452" stroke-width="1.5"/>
+    <text x="356" y="248" fill="#c4b5fd" font-size="13" font-weight="700">02 · V3 HUMANIZER</text>
+    <text x="356" y="276" fill="#ffffff" font-size="17" font-weight="700">Zero AI-Tell Scrubbing</text>
+    <text x="356" y="302" fill="#94a3b8" font-size="13">Strips oaicite, cliché bridges,</text>
+    <text x="356" y="322" fill="#94a3b8" font-size="13">&amp; caps em dashes (~1 / 100w)</text>
+    <rect x="356" y="336" width="120" height="6" rx="3" fill="url(#accent)"/>
+
+    <rect x="608" y="216" width="256" height="148" rx="14" fill="#171b2e" stroke="#2d3452" stroke-width="1.5"/>
+    <text x="628" y="248" fill="#6ee7b7" font-size="13" font-weight="700">03 · 20 HOOKS + 10 ANGLES</text>
+    <text x="628" y="276" fill="#ffffff" font-size="17" font-weight="700">F1–F20 &amp; A1–A10</text>
+    <text x="628" y="302" fill="#94a3b8" font-size="13">Goal-routed formulas + feed</text>
+    <text x="628" y="322" fill="#94a3b8" font-size="13">Hook Extractor &amp; Story Bank</text>
+    <rect x="628" y="336" width="110" height="6" rx="3" fill="url(#emerald)"/>
+
+    <rect x="880" y="216" width="256" height="148" rx="14" fill="#171b2e" stroke="#2d3452" stroke-width="1.5"/>
+    <text x="900" y="248" fill="#fcd34d" font-size="13" font-weight="700">04 · 6-PROVIDER BYOK</text>
+    <text x="900" y="276" fill="#ffffff" font-size="17" font-weight="700">Auto-Failover Stream</text>
+    <text x="900" y="302" fill="#94a3b8" font-size="13">OpenAI · Claude · Gemini</text>
+    <text x="900" y="322" fill="#94a3b8" font-size="13">Groq · OpenRouter · Ollama</text>
+    <rect x="900" y="336" width="136" height="6" rx="3" fill="#f59e0b"/>
+  </g>
+</svg>

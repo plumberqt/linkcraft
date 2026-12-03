@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 360" width="1100" height="360">
+  <rect width="1100" height="360" rx="18" fill="#0f121c"/>
+  <text x="48" y="50" fill="#ffffff" font-family="Segoe UI, Inter, sans-serif" font-size="22" font-weight="800">
+    LinkCraft vs. Typical Paid SaaS LinkedIn Extensions
+  </text>
+  <text x="48" y="76" fill="#94a3b8" font-family="Segoe UI, Inter, sans-serif" font-size="13">
+    Why local-first BYOK + open 2026 heuristics beat opaque credit-gated cloud wrappers
+  </text>
+
+  <!-- Left column: Paid Cloud Wrappers -->
+  <rect x="48" y="102" width="480" height="222" rx="14" fill="#1a1420" stroke="#7f1d1d" stroke-width="1.5"/>
+  <text x="72" y="136" fill="#fca5a5" font-family="Segoe UI, Inter, sans-serif" font-size="16" font-weight="700">Typical Paid Extensions (Credit-Gated)</text>
+  <g fill="#cbd5e1" font-family="Segoe UI, Inter, sans-serif" font-size="13.5">
+    <text x="72" y="170">✕ Daily limits (e.g. 10 comments / 10 DMs) &amp; monthly paywalls</text>
+    <text x="72" y="200">✕ Forces Cognito/OAuth login + server proxy even for BYOK</text>
+    <text x="72" y="230">✕ Hidden black-box prompts generating robotic AI clichés</text>
+    <text x="72" y="260">✕ Single-vendor outage stops all writing</text>
+    <text x="72" y="290">✕ No offline 2026 fold check or em-dash/density scrubber</text>
+  </g>
+
+  <!-- Right column: LinkCraft -->
+  <rect x="572" y="102" width="480" height="222" rx="14" fill="#121f22" stroke="#059669" stroke-width="1.8"/>
+  <text x="596" y="136" fill="#6ee7b7" font-family="Segoe UI, Inter, sans-serif" font-size="16" font-weight="700">LinkCraft (Free Open-Architecture MV3)</text>
+  <g fill="#f1f5f9" font-family="Segoe UI, Inter, sans-serif" font-size="13.5">
+    <text x="596" y="170">✓ 100% Free &amp; Unlimited — pay only your own LLM token cost</text>
+    <text x="596" y="200">✓ Keys stay strictly inside chrome.storage.local (zero proxy)</text>
+    <text x="596" y="230">✓ Transparent 2026 Hook Formulas (F1–F20) &amp; Story Bank</text>
+    <text x="596" y="260">✓ 6-Provider auto-failover + 100% offline Ollama support</text>
+    <text x="596" y="290">✓ Instant offline Post Grader + V3 AI-Tell Scrubber</text>
+  </g>
+</svg>
