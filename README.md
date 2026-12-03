@@ -116,15 +116,12 @@ flowchart TD
 ```
 
 ### Key Features End-to-End
-1. **LinkedIn Login / Connect & Official Optional OAuth (`v1.1.0`):**
-   - **Browser Session Connect:** Click **Connect / Login LinkedIn** in the Popup, Drawer, or Options to sign in and auto-sync your LinkedIn Name, Headline, Avatar, and Profile URL safely via DOM detection (zero password or cookie harvesting).
-   - **Optional Official LinkedIn OAuth 2.0:** Add your own LinkedIn Developer App Client ID/Secret (`w_member_social`) in Options to publish posts directly via `api.linkedin.com/rest/posts`.
+1. **Zero-Login Instant Comment, Reply & DM Icons (`✦`):** Works immediately on any open LinkedIn tab without any extension login or LinkedIn OAuth setup. A compact **`✦`** icon sits cleanly inside every Comment box, nested Reply box (`@Commenter`), and DM/Sales Inbox composer — click it to analyze context, draft replies, scrub AI tells, and insert/send cleanly.
 2. **Feed Post Analyzer & One-Click Commenter (`✦ Analyze & Comment`):** Every feed post gets an inline action bar — analyze any post's core thesis, hook effectiveness, and missing gaps + existing comments, draft a 2026-rule comment, auto-open the comment box, insert, and post.
-3. **LinkedIn Comment & Threaded Reply Wands (`✦ Craft` / `✦ Reply`):** Automatically distinguishes root comments vs nested replies (`@Commenter`), pulls the parent comment text, and builds threaded replies that spark sub-thread momentum.
-4. **LinkedIn Article & Newsletter Studio (`/article/new/`):** Dedicated **Article** tab in the Studio Drawer generates **5 SEO Headlines**, structured **Outlines**, and **Full Long-Form Articles**, inserting directly into LinkedIn's Article Headline & Body editors.
-5. **LinkedIn DM & Sales Inbox Assistant:** Reads up to 10 visible conversation turns, drafts concise peer-level responses, and lets you insert or send cleanly.
-6. **LinkedIn Post Studio Drawer (`✦ LinkCraft`):** Pick Engagement Goal (**Comments**, **Saves**, **Reposts**, **Likes**), **20 Hook Formulas (`F1–F20`)**, and **10 Founder Angles (`A1–A10`)**; score live with the offline **2026 Post Grader** + **60m Momentum Window** timer; and **Insert to Post** or **Publish Post**.
-7. **Inline Text Selection Bar & X `/` Slash Menu:** Highlight `>=12` chars in any LinkedIn editor for 1-click **Humanize / Fix Hook / Tighten / Casual**, or type `/` in X (`[data-testid="tweetTextarea_0"]`) for instant tweet replies.
+3. **LinkedIn Article & Newsletter Studio (`/article/new/`):** Dedicated **Article** tab in the Studio Drawer generates **5 SEO Headlines**, structured **Outlines**, and **Full Long-Form Articles**, inserting directly into LinkedIn's Article Headline & Body editors.
+4. **LinkedIn Post Studio Drawer (`✦ LinkCraft`):** Pick Engagement Goal (**Comments**, **Saves**, **Reposts**, **Likes**), **20 Hook Formulas (`F1–F20`)**, and **10 Founder Angles (`A1–A10`)**; score live with the offline **2026 Post Grader** + **60m Momentum Window** timer; and **Insert to Post** or **Publish Post**.
+5. **Inline Text Selection Bar & X `/` Slash Menu:** Highlight `>=12` chars in any LinkedIn editor for 1-click **Humanize / Fix Hook / Tighten / Casual**, or type `/` in X (`[data-testid="tweetTextarea_0"]`) for instant tweet replies.
+6. **Optional Official LinkedIn OAuth 2.0:** Power users can optionally add a LinkedIn Developer App Client ID/Secret (`w_member_social`) in Options for headless REST API posting (`api.linkedin.com/rest/posts`).
 
 ---
 

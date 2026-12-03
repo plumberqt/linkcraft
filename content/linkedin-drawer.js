@@ -201,42 +201,18 @@
     bar.innerHTML = '';
 
     const settings = await getSettings();
-    const auth = settings.linkedinAuth || {};
-    const connected = auth.sessionStatus && auth.sessionStatus !== 'disconnected';
-    const label = auth.member?.name
-      ? `${auth.sessionStatus === 'oauth_connected' ? 'OAuth + Session' : 'Connected'}: ${auth.member.name}`
-      : 'Connected to LinkedIn';
+    const activeProv = settings.providers?.[settings.activeProvider];
+    const hasKey = activeProv && (activeProv.id === 'custom' || (activeProv.apiKey && activeProv.apiKey.trim()));
+    const isOAuth = settings.linkedinAuth?.sessionStatus === 'oauth_connected';
 
-    if (connected) {
-      bar.append(
-        el('span', { className: 'lc-conn-ok' }, `● ${label}`),
-        el('div', { className: 'lc-row' }, [
-          el('button', {
-            className: 'lc-icon-btn',
-            type: 'button',
-            onClick: () => {
-              document.dispatchEvent(new CustomEvent('linkcraft:request-session-sync'));
-              setTimeout(renderConnectionBanner, 500);
-            }
-          }, 'Sync'),
-          el('button', {
-            className: 'lc-icon-btn',
-            type: 'button',
-            onClick: () => chrome.runtime.sendMessage({ action: 'openOptions' })
-          }, 'Account')
-        ])
-      );
-    } else {
-      bar.append(
-        el('span', { className: 'lc-conn-off' }, '○ LinkedIn not synced'),
-        el('button', {
-          className: 'lc-btn',
-          style: 'padding:4px 10px;font-size:11px;',
-          type: 'button',
-          onClick: () => chrome.runtime.sendMessage({ action: 'openLinkedInLogin' }, () => setTimeout(renderConnectionBanner, 600))
-        }, 'Connect LinkedIn')
-      );
-    }
+    bar.append(
+      el('span', { className: 'lc-conn-ok' }, isOAuth ? '● Browser Ready + OAuth API' : '● Ready · Zero Login Needed'),
+      el('button', {
+        className: 'lc-icon-btn',
+        type: 'button',
+        onClick: () => chrome.runtime.sendMessage({ action: 'openOptions' })
+      }, hasKey ? `AI: ${activeProv.name}` : 'Add BYOK Key →')
+    );
   }
 
   async function renderTabContent(container) {

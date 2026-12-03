@@ -5,7 +5,7 @@
   const host = window.location.host;
   if (host !== 'www.linkedin.com' && host !== 'linkedin.com') return;
 
-  const { getSettings, saveSettings } = globalThis.LinkCraftStorage;
+  const { getSettings } = globalThis.LinkCraftStorage;
   const Skills = globalThis.LinkCraftSkills;
   const Drawer = globalThis.LinkCraftDrawer;
 
@@ -15,26 +15,19 @@
   let currentSettings = null;
   let lastUrl = location.href;
 
-  const COMMENT_FORM_SELECTORS = [
-    '.comments-comment-box__form',
-    'form.comments-comment-box',
-    '[data-view-name="comment-box"]'
-  ];
-
-  const COMMENT_EDITOR_SELECTORS = [
+  const ANY_EDITOR_SELECTOR = [
     '.comments-comment-box-comment__text-editor .ql-editor',
-    '.ql-editor[contenteditable="true"]',
+    '.comments-comment-box [contenteditable="true"]',
+    '[data-view-name="comment-box"] [contenteditable="true"]',
+    '.msg-form__contenteditable',
+    '.msg-form [contenteditable="true"]',
+    '.msg-form__msg-content-container [contenteditable="true"]',
     '.tiptap.ProseMirror[contenteditable="true"]',
     '.ProseMirror[contenteditable="true"]',
-    '[contenteditable="true"][role="textbox"]'
-  ];
-
-  const DM_EDITOR_SELECTORS = [
-    '.msg-form__contenteditable',
-    '.msg-form__msg-content-container [contenteditable="true"]',
-    '.msg-form .ProseMirror[contenteditable="true"]',
+    '.ql-editor[contenteditable="true"]',
+    '[role="textbox"][contenteditable="true"]',
     '.msg-form textarea'
-  ];
+  ].join(', ');
 
   function findFirst(rootEl, selectors) {
     if (!rootEl) return null;
@@ -49,53 +42,51 @@
     return null;
   }
 
-  async function syncLoggedInMemberProfile() {
-    const path = window.location.pathname || '';
-    if (/^\/(login|uas\/login|signup|checkpoint)/.test(path)) {
-      await saveSettings({
-        linkedinAuth: { sessionStatus: 'disconnected', lastSyncedAt: new Date().toISOString() }
-      });
-      Drawer.refreshConnectionBanner();
-      return { ok: true, connected: false };
+  function classifyEditor(editor) {
+    if (!editor || !editor.isConnected) return null;
+    if (editor.closest('#linkcraft-drawer-host, [data-linkcraft-popover], .share-box, .share-box-v2__modal, .share-creation-state__text-editor, .article-editor-content, .article-editor-headline, .search-global-typeahead')) {
+      return null;
     }
 
-    const navMe = document.querySelector('.global-nav__me-photo, img.global-nav__me-photo');
-    const railCard = document.querySelector('.feed-identity-module, .identity-widget');
-    const nameEl = railCard?.querySelector('.t-16.t-black.t-bold, a[href*="/in/"] .t-bold, a[href*="/in/"]')
-      || document.querySelector('.pv-top-card h1, main h1');
-    const headlineEl = railCard?.querySelector('.identity-headline, .t-12.t-black--light');
-    const profileLink = railCard?.querySelector('a[href*="/in/"]')
-      || document.querySelector('.global-nav__me a[href*="/in/"]');
+    const rect = editor.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return null;
 
-    const detectedName = (nameEl?.textContent || navMe?.getAttribute('alt') || '')
-      .replace(/^Photo of\s+/i, '')
-      .trim();
-    const detectedAvatar = navMe?.getAttribute('src') || railCard?.querySelector('img')?.getAttribute('src') || '';
-    const isNavSignedIn = !!document.querySelector('#global-nav, .global-nav__me, .feed-identity-module');
+    const aria = ((editor.getAttribute('aria-label') || '') + ' ' +
+      (editor.getAttribute('aria-placeholder') || '') + ' ' +
+      (editor.getAttribute('data-placeholder') || '') + ' ' +
+      (editor.getAttribute('placeholder') || '')).toLowerCase();
 
-    if (!isNavSignedIn && !detectedName) {
-      return { ok: true, connected: false };
+    const isDm = Boolean(
+      editor.closest('.msg-form, .msg-convo-wrapper, .msg-overlay-conversation-bubble, [class*="msg-form"]') ||
+      location.pathname.includes('/messaging') ||
+      location.pathname.includes('/sales/inbox') ||
+      aria.includes('write a message') ||
+      aria.includes('message…')
+    );
+
+    if (isDm) {
+      return { kind: 'dm', isReply: false };
     }
 
-    const s = await getSettings();
-    const prevOAuth = s.linkedinAuth?.sessionStatus === 'oauth_connected';
-    const nextAuth = {
-      sessionStatus: prevOAuth ? 'oauth_connected' : 'browser_session',
-      lastSyncedAt: new Date().toISOString(),
-      member: {
-        name: detectedName || s.linkedinAuth?.member?.name || 'LinkedIn Member',
-        headline: headlineEl?.textContent?.trim() || s.linkedinAuth?.member?.headline || '',
-        profileUrl: profileLink?.href?.split('?')[0] || s.linkedinAuth?.member?.profileUrl || '',
-        avatarUrl: detectedAvatar || s.linkedinAuth?.member?.avatarUrl || ''
-      }
-    };
-    await saveSettings({ linkedinAuth: nextAuth });
-    Drawer.refreshConnectionBanner();
-    return { ok: true, connected: true, member: nextAuth.member };
+    const isComment = Boolean(
+      editor.closest('.comments-comment-box, .comments-comment-box__form, .comments-comment-texteditor, [data-view-name="comment-box"], [class*="comment"]') ||
+      aria.includes('comment') ||
+      aria.includes('reply') ||
+      editor.closest('.feed-shared-update-v2, [data-view-name="feed-full-update"], [data-urn], .feed-shared-update-detail-viewer')
+    );
+
+    if (!isComment) return null;
+
+    const isReply = Boolean(
+      editor.closest('.comments-reply-item, .comments-comment-item__replies-list, [data-view-name*="reply"]') ||
+      aria.includes('reply')
+    );
+
+    return { kind: 'comment', isReply };
   }
 
   function scrapeLinkedInPost(contextNode) {
-    const postCard = contextNode.closest('.feed-shared-update-v2, [data-urn], article, [role="article"], .feed-shared-update-detail-viewer')
+    const postCard = contextNode.closest('.feed-shared-update-v2, [data-urn], [data-view-name="feed-full-update"], .feed-shared-update-detail-viewer, article, [role="article"]')
       || contextNode;
 
     const textSelectors = [
@@ -103,12 +94,13 @@
       '.feed-shared-update-v2__description',
       '.feed-shared-inline-show-more-text',
       'span[data-testid="expandable-text-box"]',
-      '[data-view-name="feed-update-text"]'
+      '[data-view-name="feed-update-text"]',
+      'div[dir="ltr"]'
     ];
     let postText = '';
     for (const sel of textSelectors) {
       const el = postCard.querySelector(sel);
-      if (el && el.innerText?.trim()) {
+      if (el && el.innerText?.trim().length > 15 && !el.closest('[contenteditable="true"]')) {
         postText = el.innerText.trim();
         break;
       }
@@ -135,11 +127,11 @@
 
     let parentComment = '';
     let parentCommenter = '';
-    const commentItem = contextNode.closest('.comments-comment-item, .comments-reply-item');
+    const commentItem = contextNode.closest('.comments-comment-item, .comments-reply-item, [componentkey^="expanded"]');
     if (commentItem && commentItem !== postCard) {
-      const cText = commentItem.querySelector('.comments-comment-item__main-content, [data-view-name="comment-commentary"]');
-      const cAuthor = commentItem.querySelector('.comments-post-meta__name-text span[aria-hidden="true"], .comments-post-meta__actor-link');
-      if (cText) parentComment = cText.innerText.trim();
+      const cText = commentItem.querySelector('.comments-comment-item__main-content, [data-view-name="comment-commentary"], [data-view-name="comment-reply-commentary"]');
+      const cAuthor = commentItem.querySelector('.comments-post-meta__name-text span[aria-hidden="true"], .comments-post-meta__actor-link, a[href*="/in/"]');
+      if (cText && !cText.contains(contextNode)) parentComment = cText.innerText.trim();
       if (cAuthor) parentCommenter = cAuthor.textContent.trim();
     }
 
@@ -148,11 +140,11 @@
 
   function scrapeDMContext(dmRoot) {
     const convo = dmRoot.closest('.msg-convo-wrapper, .msg-overlay-conversation-bubble, main') || document;
-    const msgs = Array.from(convo.querySelectorAll('.msg-s-event-listitem__body, .msg-s-message-group__meta + div'))
+    const msgs = Array.from(convo.querySelectorAll('.msg-s-event-listitem__body, .msg-s-message-group__meta + div, [class*="message-event"] p'))
       .slice(-10)
       .map((el) => el.innerText?.trim())
       .filter(Boolean);
-    const recipient = convo.querySelector('.msg-entity-lockup__entity-title, .msg-overlay-bubble-header__title h2, h2')?.innerText?.trim() || '';
+    const recipient = convo.querySelector('.msg-entity-lockup__entity-title, .msg-overlay-bubble-header__title h2, .msg-thread__link-to-profile, h2')?.innerText?.trim() || '';
     return {
       threadText: msgs.join('\n'),
       recipientName: recipient
@@ -172,7 +164,14 @@
   }
 
   async function ensureCommentEditorForPost(postCard) {
-    let editor = findFirst(postCard, COMMENT_EDITOR_SELECTORS);
+    const selectors = [
+      '.comments-comment-box-comment__text-editor .ql-editor',
+      '.ql-editor[contenteditable="true"]',
+      '.tiptap.ProseMirror[contenteditable="true"]',
+      '.ProseMirror[contenteditable="true"]',
+      '[role="textbox"][contenteditable="true"]'
+    ];
+    let editor = findFirst(postCard, selectors);
     if (editor) return editor;
 
     const triggerBtn = postCard.querySelector(
@@ -182,7 +181,7 @@
 
     for (let i = 0; i < 12; i++) {
       await new Promise((r) => setTimeout(r, 150));
-      editor = findFirst(postCard, COMMENT_EDITOR_SELECTORS);
+      editor = findFirst(postCard, selectors);
       if (editor) return editor;
     }
     return null;
@@ -205,21 +204,28 @@
     const shadow = popHost.attachShadow({ mode: 'open' });
 
     const rect = anchorEl.getBoundingClientRect();
-    const top = Math.min(window.innerHeight - 410, Math.max(12, rect.bottom + 6));
-    const left = Math.min(window.innerWidth - 405, Math.max(12, rect.left - 180));
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const top = spaceBelow >= 340
+      ? Math.max(12, rect.bottom + 8)
+      : Math.max(12, rect.top - 360);
+    const left = Math.min(window.innerWidth - 395, Math.max(12, rect.left - 310));
 
     const style = document.createElement('style');
     style.textContent = `
       :host { all: initial; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
       * { box-sizing: border-box; }
       .box {
-        position: fixed; top: ${top}px; left: ${left}px; width: 390px; max-width: 94vw;
+        position: fixed; top: ${top}px; left: ${left}px; width: 380px; max-width: 94vw;
         background: #11131b; color: #f1f5f9; border: 1px solid #2b3042;
         border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,0.5);
-        z-index: 2147483500; padding: 12px; display: flex; flex-direction: column; gap: 9px;
+        z-index: 2147483500; padding: 12px; display: flex; flex-direction: column; gap: 8px;
       }
       .hdr { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; }
-      .close { background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 14px; }
+      .hdr-actions { display: flex; gap: 6px; align-items: center; }
+      .close, .keys-btn {
+        background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 12px; padding: 2px 6px; border-radius: 6px;
+      }
+      .keys-btn:hover, .close:hover { background: #1e2230; color: #fff; }
       .presets { display: flex; flex-wrap: wrap; gap: 5px; }
       .pill {
         background: #1b1f2e; color: #e2e8f0; border: 1px solid #2f354a;
@@ -229,7 +235,7 @@
       .analysis {
         background: #161a27; border: 1px solid #293047; border-radius: 8px;
         padding: 8px 10px; font-size: 11.5px; line-height: 1.45; color: #cbd5e1;
-        max-height: 150px; overflow-y: auto; white-space: pre-wrap; display: none;
+        max-height: 135px; overflow-y: auto; white-space: pre-wrap; display: none;
       }
       input, textarea {
         width: 100%; background: #181b26; color: #f8fafc; border: 1px solid #2e3346;
@@ -243,7 +249,8 @@
       }
       .btn-green { background: #059669; }
       .btn-sec { background: #222638; color: #cbd5e1; border: 1px solid #33394f; }
-      .meta { font-size: 11px; color: #94a3b8; display: flex; justify-content: space-between; }
+      .meta { font-size: 11px; color: #94a3b8; display: flex; justify-content: space-between; gap: 6px; }
+      .key-warn { font-size: 11px; color: #fcd34d; cursor: pointer; text-decoration: underline; display: none; }
     `;
 
     const isReply = mode === 'comment' && Boolean(context.parentComment);
@@ -253,12 +260,13 @@
         ? `✦ Analyze Post & Comment${context.authorName ? ` (${context.authorName})` : ''}`
         : isReply
           ? `✦ Reply${context.parentCommenter ? ` → ${context.parentCommenter}` : ' to Comment'}`
-          : '✦ LinkCraft Comment Craft';
+          : '✦ Comment Craft';
 
     const presets = mode === 'dm'
       ? [
           { id: 'warm', label: '👋 Warm Follow-Up', instruction: 'Write a friendly, brief follow-up with a natural low-friction question.' },
           { id: 'direct', label: '🎯 Direct Next Step', instruction: 'Write a crisp 2-sentence reply proposing a concrete next step.' },
+          { id: 'answer', label: '💬 Helpful Answer', instruction: 'Reply clearly and concisely addressing the other person\'s last message.' },
           { id: 'decline', label: '🙏 Polite Pass', instruction: 'Politely decline while keeping the relationship warm and concise.' }
         ]
       : (currentSettings?.commentPresets || globalThis.LinkCraftStorage.DEFAULT_COMMENT_PRESETS).map((p) => ({
@@ -271,27 +279,28 @@
     analysisBox.className = 'analysis';
 
     const customInput = document.createElement('input');
-    customInput.placeholder = 'Optional custom angle + Enter...';
+    customInput.placeholder = 'Optional custom instruction + Enter...';
 
     const previewBox = document.createElement('textarea');
     previewBox.rows = 4;
-    previewBox.placeholder = mode === 'analyze'
-      ? 'Click "Analyze Post + Suggest" or pick a comment tone above...'
-      : 'Pick a tone above or enter a custom angle...';
+    previewBox.placeholder = 'Click any tone pill above to generate directly (no login needed)...';
 
     const metaRow = document.createElement('div');
     metaRow.className = 'meta';
-    if (mode === 'analyze' && context.postText) {
-      const g = Skills.gradePost(context.postText);
-      metaRow.textContent = `Offline Post Score: ${g.score}/100 (${g.grade}) · ${g.charCount} chars`;
-    } else {
-      metaRow.textContent = mode === 'dm' ? 'DM Assistant · Ready' : '2026 Comment Rules · Target 200–350 chars';
-    }
+    const metaText = document.createElement('span');
+    metaText.textContent = mode === 'dm' ? 'DM Ready · Zero Login' : '2026 Comment Rules · Zero Login';
+
+    const keyWarnLink = document.createElement('span');
+    keyWarnLink.className = 'key-warn';
+    keyWarnLink.textContent = 'Add API Key →';
+    keyWarnLink.addEventListener('click', () => chrome.runtime.sendMessage({ action: 'openOptions' }));
+    metaRow.append(metaText, keyWarnLink);
 
     const startStream = (messages, statField, onStreamDone) => {
       if (activePopover?.port) {
         try { activePopover.port.disconnect(); } catch {}
       }
+      keyWarnLink.style.display = 'none';
       const port = chrome.runtime.connect({ name: 'linkcraft-stream' });
       if (activePopover) activePopover.port = port;
       port.onMessage.addListener((msg) => {
@@ -300,9 +309,12 @@
         } else if (msg.type === 'done') {
           onStreamDone(msg.text, true);
         } else if (msg.type === 'error') {
-          metaRow.textContent = msg.error.includes('NO_API_KEY')
-            ? 'No API key set — open LinkCraft Setup.'
-            : msg.error;
+          if (msg.error.includes('NO_API_KEY')) {
+            metaText.textContent = 'No BYOK API key set yet.';
+            keyWarnLink.style.display = 'inline';
+          } else {
+            metaText.textContent = msg.error;
+          }
         }
       });
       port.postMessage({
@@ -319,7 +331,7 @@
         : Skills.buildCommentMessages({ ...context, existingDraft, instruction, voice });
 
       const statField = mode === 'dm' ? 'dmsGenerated' : (isReply ? 'repliesGenerated' : 'commentsGenerated');
-      metaRow.textContent = 'Generating...';
+      metaText.textContent = 'Generating...';
       previewBox.value = '';
 
       startStream(messages, statField, (txt, done) => {
@@ -330,7 +342,7 @@
         const finalOut = voice?.strictHumanizer !== false ? Skills.humanizeText(txt, { strict: true }) : txt;
         previewBox.value = finalOut;
         const audit = Skills.auditHumanizer(finalOut);
-        metaRow.textContent = `${finalOut.length} chars · Humanizer ${audit.humanScore}/100`;
+        metaText.textContent = `${finalOut.length} chars · Humanizer ${audit.humanScore}/100`;
         chrome.runtime.sendMessage({
           action: 'logActivity',
           entry: { kind: statField.replace('Generated', ''), summary: finalOut.slice(0, 75) }
@@ -351,14 +363,10 @@
             const cleaned = Skills.humanizeText(m[1].trim(), { strict: voice?.strictHumanizer !== false });
             previewBox.value = cleaned;
             const audit = Skills.auditHumanizer(cleaned);
-            metaRow.textContent = `Analyzed · Suggested Comment ${cleaned.length}c (Human ${audit.humanScore}/100)`;
+            metaText.textContent = `Analyzed · Suggested ${cleaned.length}c (Human ${audit.humanScore}/100)`;
           } else {
-            metaRow.textContent = 'Analysis complete.';
+            metaText.textContent = 'Analysis complete.';
           }
-          chrome.runtime.sendMessage({
-            action: 'logActivity',
-            entry: { kind: 'post_analyzed', summary: (context.authorName || context.postText).slice(0, 75) }
-          });
         }
       });
     };
@@ -377,11 +385,19 @@
     hdr.className = 'hdr';
     const titleSpan = document.createElement('span');
     titleSpan.textContent = titleLabel;
+    const hdrActions = document.createElement('div');
+    hdrActions.className = 'hdr-actions';
+    const keysBtn = document.createElement('button');
+    keysBtn.className = 'keys-btn';
+    keysBtn.type = 'button';
+    keysBtn.textContent = '⚙ Keys';
+    keysBtn.addEventListener('click', () => chrome.runtime.sendMessage({ action: 'openOptions' }));
     const closeBtn = document.createElement('button');
     closeBtn.className = 'close';
     closeBtn.textContent = '✕';
     closeBtn.addEventListener('click', closePopover);
-    hdr.append(titleSpan, closeBtn);
+    hdrActions.append(keysBtn, closeBtn);
+    hdr.append(titleSpan, hdrActions);
 
     const presetWrap = document.createElement('div');
     presetWrap.className = 'presets';
@@ -390,7 +406,7 @@
       analyzeBtn.className = 'pill';
       analyzeBtn.style.cssText = 'border-color:#6366f1;color:#c4b5fd;font-weight:700;';
       analyzeBtn.type = 'button';
-      analyzeBtn.textContent = '🔍 Analyze Post + Suggest';
+      analyzeBtn.textContent = '🔍 Analyze + Suggest';
       analyzeBtn.addEventListener('click', runAnalyzeAndSuggest);
       presetWrap.appendChild(analyzeBtn);
     }
@@ -420,7 +436,7 @@
       if (!previewBox.value.trim()) return;
       const targetEd = await resolveTargetEditor();
       if (!targetEd) {
-        metaRow.textContent = 'Could not locate input box — click Copy instead.';
+        metaText.textContent = 'Click inside the comment box first, or click Copy.';
         return;
       }
       insertTextToEditor(targetEd, previewBox.value.trim());
@@ -436,7 +452,7 @@
       if (!text) return;
       const targetEd = await resolveTargetEditor();
       if (!targetEd) {
-        metaRow.textContent = 'Input box unavailable — click Insert or Copy.';
+        metaText.textContent = 'Click Copy if input box is unavailable.';
         return;
       }
       const targetId = insertTextToEditor(targetEd, text);
@@ -445,7 +461,7 @@
           detail: { targetId, kind: mode === 'dm' ? 'dm' : 'comment' }
         }));
         closePopover();
-      }, 180);
+      }, 220);
     });
 
     const scrubBtn = document.createElement('button');
@@ -455,7 +471,7 @@
     scrubBtn.addEventListener('click', () => {
       previewBox.value = Skills.humanizeText(previewBox.value, { strict: true });
       const audit = Skills.auditHumanizer(previewBox.value);
-      metaRow.textContent = `${previewBox.value.length} chars · Humanizer ${audit.humanScore}/100`;
+      metaText.textContent = `${previewBox.value.length} chars · Humanizer ${audit.humanScore}/100`;
     });
 
     const copyBtn = document.createElement('button');
@@ -464,7 +480,7 @@
     copyBtn.textContent = 'Copy';
     copyBtn.addEventListener('click', async () => {
       await navigator.clipboard.writeText(previewBox.value);
-      metaRow.textContent = 'Copied to clipboard.';
+      metaText.textContent = 'Copied to clipboard.';
     });
 
     actions.append(insertBtn, submitBtn, scrubBtn, copyBtn);
@@ -475,25 +491,63 @@
     activePopover = { host: popHost, port: null };
   }
 
-  function createWandButton(title, label, onClick) {
+  function createCompactIconButton(title, onClick) {
+    const hostSpan = document.createElement('span');
+    hostSpan.className = 'linkcraft-icon-anchor';
+    hostSpan.style.cssText = 'position:absolute;right:8px;top:6px;z-index:999;display:inline-flex;pointer-events:auto;';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
+    btn.textContent = '✦';
+    btn.style.cssText = [
+      'width:26px',
+      'height:26px',
+      'border-radius:999px',
+      'border:none',
+      'background:linear-gradient(135deg,#4f46e5,#7c3aed)',
+      'color:#ffffff',
+      'font-size:14px',
+      'line-height:1',
+      'display:inline-flex',
+      'align-items:center',
+      'justify-content:center',
+      'cursor:pointer',
+      'box-shadow:0 2px 8px rgba(79,70,229,0.45)',
+      'transition:transform 0.12s ease'
+    ].join(';');
+
+    btn.addEventListener('mouseenter', () => { btn.style.transform = 'scale(1.08)'; });
+    btn.addEventListener('mouseleave', () => { btn.style.transform = 'scale(1)'; });
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick(btn);
+    });
+
+    hostSpan.appendChild(btn);
+    return hostSpan;
+  }
+
+  function createPillButton(title, label, darkBg, onClick) {
     const wrap = document.createElement('span');
     wrap.className = 'linkcraft-wand-wrap';
-    wrap.style.cssText = 'display:inline-flex;align-items:center;margin-left:6px;z-index:10;';
+    wrap.style.cssText = 'display:inline-flex;align-items:center;';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.title = title;
     btn.textContent = label;
     btn.style.cssText = [
-      'background:linear-gradient(135deg,#4f46e5,#7c3aed)',
+      darkBg ? 'background:#1e2230;border:1px solid #333a52' : 'background:linear-gradient(135deg,#4f46e5,#7c3aed);border:none',
       'color:#fff',
-      'border:none',
       'border-radius:999px',
       'padding:4px 10px',
       'font-size:11px',
       'font-weight:700',
       'cursor:pointer',
-      'line-height:1.2',
-      'box-shadow:0 2px 6px rgba(79,70,229,0.35)'
+      'line-height:1.2'
     ].join(';');
     btn.addEventListener('click', (e) => {
       e.preventDefault();
@@ -504,8 +558,54 @@
     return wrap;
   }
 
+  function injectEditorCompactIcons() {
+    if (!currentSettings?.extensionEnabled) return;
+
+    document.querySelectorAll(ANY_EDITOR_SELECTOR).forEach((editor) => {
+      const info = classifyEditor(editor);
+      if (!info) return;
+
+      if (info.kind === 'dm' && currentSettings.features?.linkedinMessages === false) return;
+      if (info.kind === 'comment' && currentSettings.features?.linkedinComments === false) return;
+
+      const wrapper = info.kind === 'dm'
+        ? (editor.closest('.msg-form__msg-content-container, .msg-form__contenteditable-container') || editor.parentElement)
+        : (editor.closest('.comments-comment-texteditor, [data-view-name="comment-box"], .comments-comment-box__form') || editor.parentElement);
+
+      if (!wrapper || wrapper.querySelector(':scope > .linkcraft-icon-anchor')) return;
+      const prevAnchor = wrapper.querySelector('.linkcraft-icon-anchor');
+      if (prevAnchor) return;
+
+      if (getComputedStyle(wrapper).position === 'static') {
+        wrapper.style.position = 'relative';
+      }
+
+      const title = info.kind === 'dm'
+        ? 'Generate DM reply with LinkCraft'
+        : (info.isReply ? 'Generate reply with LinkCraft' : 'Generate comment with LinkCraft');
+
+      const iconBtn = createCompactIconButton(title, (btn) => {
+        const context = info.kind === 'dm'
+          ? scrapeDMContext(wrapper)
+          : scrapeLinkedInPost(editor);
+        openAssistantPopover({
+          anchorEl: btn,
+          mode: info.kind === 'dm' ? 'dm' : 'comment',
+          editor,
+          context
+        });
+      });
+
+      if (info.kind === 'dm') {
+        iconBtn.style.right = '10px';
+        iconBtn.style.top = '8px';
+      }
+      wrapper.appendChild(iconBtn);
+    });
+  }
+
   function injectPostActionBars() {
-    if (!currentSettings?.extensionEnabled || !currentSettings.features?.linkedinFeedAnalyze) return;
+    if (!currentSettings?.extensionEnabled || currentSettings.features?.linkedinFeedAnalyze === false) return;
     document.querySelectorAll('.feed-shared-update-v2, [data-view-name="feed-full-update"]').forEach((card) => {
       if (card.querySelector('.linkcraft-feed-bar')) return;
       const socialBar = card.querySelector('.feed-shared-social-action-bar, [data-view-name="feed-social-actions"]');
@@ -515,62 +615,18 @@
       bar.className = 'linkcraft-feed-bar';
       bar.style.cssText = 'display:flex;gap:8px;align-items:center;padding:5px 12px 2px;flex-wrap:wrap;';
 
-      const analyzeBtn = createWandButton('Analyze post & draft 2026 comment', '✦ Analyze & Comment', (btn) => {
+      const analyzeBtn = createPillButton('Analyze post & draft 2026 comment', '✦ Analyze & Comment', false, (btn) => {
         const context = scrapeLinkedInPost(card);
         openAssistantPopover({ anchorEl: btn, mode: 'analyze', editor: null, context });
       });
 
-      const hookBtn = createWandButton('Extract reusable hook template', '✦ Extract Hook', () => {
+      const hookBtn = createPillButton('Extract reusable hook template', '✦ Extract Hook', true, () => {
         const ctx = scrapeLinkedInPost(card);
         Drawer.openHookWithPost(ctx.postText || '');
       });
-      hookBtn.querySelector('button').style.background = '#1e2230';
-      hookBtn.querySelector('button').style.border = '1px solid #333a52';
 
       bar.append(analyzeBtn, hookBtn);
       socialBar.parentElement.insertBefore(bar, socialBar);
-    });
-  }
-
-  function injectCommentButtons() {
-    if (!currentSettings?.extensionEnabled || !currentSettings.features?.linkedinComments) return;
-    for (const sel of COMMENT_FORM_SELECTORS) {
-      document.querySelectorAll(sel).forEach((form) => {
-        if (form.querySelector('.linkcraft-wand-wrap')) return;
-        const editor = findFirst(form, COMMENT_EDITOR_SELECTORS);
-        if (!editor) return;
-
-        const btnGroup = form.querySelector('.comments-comment-box__button-group, .comments-comment-box__detour-container') || editor.parentElement;
-        if (!btnGroup) return;
-
-        const isNestedReply = !!form.closest('.comments-comment-item, .comments-reply-item');
-        const label = isNestedReply ? '✦ Reply' : '✦ Craft';
-        const title = isNestedReply ? 'Reply to comment with LinkCraft' : 'Draft comment with LinkCraft';
-
-        const wand = createWandButton(title, label, (btn) => {
-          const context = scrapeLinkedInPost(form);
-          openAssistantPopover({ anchorEl: btn, mode: 'comment', editor, context });
-        });
-        btnGroup.appendChild(wand);
-      });
-    }
-  }
-
-  function injectDMButtons() {
-    if (!currentSettings?.extensionEnabled || !currentSettings.features?.linkedinMessages) return;
-    document.querySelectorAll('.msg-form, .msg-form__msg-content-container').forEach((dmBox) => {
-      if (dmBox.querySelector('.linkcraft-wand-wrap')) return;
-      const editor = findFirst(dmBox, DM_EDITOR_SELECTORS);
-      if (!editor) return;
-
-      const footer = dmBox.querySelector('.msg-form__right-actions, .msg-form__footer') || editor.parentElement;
-      if (!footer) return;
-
-      const wand = createWandButton('Draft DM reply with LinkCraft', '✦ Craft', (btn) => {
-        const context = scrapeDMContext(dmBox);
-        openAssistantPopover({ anchorEl: btn, mode: 'dm', editor, context });
-      });
-      footer.prepend(wand);
     });
   }
 
@@ -580,7 +636,7 @@
         selectionHost.remove();
         selectionHost = null;
       }
-      if (!currentSettings?.extensionEnabled || !currentSettings.features?.linkedinSelectionBar) return;
+      if (!currentSettings?.extensionEnabled || currentSettings.features?.linkedinSelectionBar === false) return;
 
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed) return;
@@ -669,9 +725,8 @@
 
   function scanPage() {
     injectPostActionBars();
-    injectCommentButtons();
-    injectDMButtons();
-    if (currentSettings?.extensionEnabled && currentSettings.features?.linkedinDrawer) {
+    injectEditorCompactIcons();
+    if (currentSettings?.extensionEnabled && currentSettings.features?.linkedinDrawer !== false) {
       Drawer.ensureDrawerMounted();
     } else {
       Drawer.destroyDrawer();
@@ -682,15 +737,17 @@
     currentSettings = await getSettings();
     scanPage();
     setupSelectionToolbar();
-    setTimeout(syncLoggedInMemberProfile, 1200);
     consumePendingAction();
 
     let debounceTimer = null;
     observer = new MutationObserver(() => {
       if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(scanPage, 250);
+      debounceTimer = setTimeout(scanPage, 200);
     });
     observer.observe(document.body, { childList: true, subtree: true });
+
+    document.addEventListener('focusin', () => setTimeout(injectEditorCompactIcons, 80), true);
+    document.addEventListener('click', () => setTimeout(injectEditorCompactIcons, 180), true);
 
     setInterval(() => {
       if (location.href !== lastUrl) {
@@ -698,15 +755,10 @@
         closePopover();
         setTimeout(() => {
           scanPage();
-          syncLoggedInMemberProfile();
           consumePendingAction();
-        }, 500);
+        }, 450);
       }
     }, 500);
-
-    document.addEventListener('linkcraft:request-session-sync', () => {
-      syncLoggedInMemberProfile();
-    });
 
     chrome.storage.onChanged.addListener(async (changes) => {
       if (changes.linkcraftSettings) {
@@ -723,9 +775,6 @@
         Drawer.toggleDrawer(true);
         Drawer.setActiveTab(msg.tab || 'write');
         sendResponse({ ok: true });
-      } else if (msg?.action === 'syncLinkedInSession') {
-        syncLoggedInMemberProfile().then(sendResponse);
-        return true;
       }
     });
   }

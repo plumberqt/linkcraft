@@ -119,6 +119,26 @@
       return true;
     }
 
+    // For comments/replies/DMs in ProseMirror/TipTap/Quill, execCommand keeps editor state in sync
+    if (!useMarkdownHeadings) {
+      try {
+        const doc = editor.ownerDocument || document;
+        const win = doc.defaultView || window;
+        const sel = win.getSelection();
+        const range = doc.createRange();
+        range.selectNodeContents(editor);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        if (doc.execCommand('insertText', false, text)) {
+          editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+          editor.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        }
+      } catch {
+        // Fall back to direct HTML insertion below
+      }
+    }
+
     editor.innerHTML = useMarkdownHeadings
       ? markdownToSimpleHtml(text)
       : String(text || '').split(/\r?\n/).map((l) => (l.trim() === '' ? '<p><br></p>' : `<p>${escapeHtml(l)}</p>`)).join('');
@@ -188,11 +208,13 @@
     const { targetId, kind } = ev?.detail || {};
     const target = document.querySelector(`[data-linkcraft-target="${targetId}"]`);
     if (!target) return;
-    const form = target.closest('form, .comments-comment-box, .msg-form, [data-view-name="comment-box"]') || target.parentElement;
+    const form = target.closest('form, .comments-comment-box, .msg-form, [data-view-name="comment-box"]')
+      || target.parentElement?.parentElement?.parentElement
+      || target.parentElement;
     if (!form) return;
 
     const btnSelectors = kind === 'dm'
-      ? ['.msg-form__send-button', '.msg-form__send-btn', 'button[type="submit"]']
+      ? ['.msg-form__send-button', '.msg-form__send-btn', 'button[aria-label*="Send" i]', 'button[type="submit"]']
       : ['.comments-comment-box__submit-button--cr', '.comments-comment-box__submit-button', 'button[type="submit"]'];
 
     let clicked = false;
@@ -202,6 +224,14 @@
         btn.click();
         clicked = true;
         break;
+      }
+    }
+    if (!clicked && kind !== 'dm') {
+      const btns = Array.from(form.querySelectorAll('button'));
+      const commentBtn = btns.find((b) => !b.disabled && /^(comment|reply)$/i.test((b.innerText || '').trim()));
+      if (commentBtn) {
+        commentBtn.click();
+        clicked = true;
       }
     }
     document.dispatchEvent(new CustomEvent('linkcraft:submit-target-result', {

@@ -20,12 +20,12 @@
   function renderLinkedInAuth(settings) {
     const auth = settings.linkedinAuth || {};
     const status = auth.sessionStatus || 'disconnected';
-    const connected = status !== 'disconnected';
-    liStatusPill.textContent = status === 'oauth_connected' ? 'OAuth + Session Connected' : (connected ? 'Browser Session Connected' : 'Disconnected');
-    liStatusPill.style.color = connected ? '#34d399' : '#fbbf24';
-    liProfileSummary.textContent = connected
-      ? `Signed in as ${auth.member?.name || 'LinkedIn Member'}${auth.member?.headline ? ` — ${auth.member.headline}` : ''}${auth.member?.profileUrl ? ` (${auth.member.profileUrl})` : ''}`
-      : 'Click "Connect / Login LinkedIn" to sign into LinkedIn and sync your account.';
+    const isOAuth = status === 'oauth_connected';
+    liStatusPill.textContent = isOAuth ? 'Zero Login + OAuth Active' : 'Zero Login Ready';
+    liStatusPill.style.color = '#34d399';
+    liProfileSummary.textContent = isOAuth
+      ? `OAuth API active (${auth.member?.name || 'LinkedIn Member'}) — all browser features also active.`
+      : 'Works immediately on any open LinkedIn tab with zero login required.';
     oauthClientId.value = auth.oauth?.clientId || '';
     oauthClientSecret.value = auth.oauth?.clientSecret || '';
   }

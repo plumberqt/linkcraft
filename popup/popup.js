@@ -6,8 +6,6 @@
   const toggleEnabled = document.getElementById('toggle-enabled');
   const providerSelect = document.getElementById('provider-select');
   const keyBadge = document.getElementById('key-badge');
-  const liBadge = document.getElementById('li-badge');
-  const liMemberEl = document.getElementById('li-member-name');
 
   const fFeed = document.getElementById('f-feed');
   const fComments = document.getElementById('f-comments');
@@ -21,17 +19,6 @@
     const ready = p && (p.id === 'custom' || (p.apiKey && p.apiKey.trim().length > 0));
     keyBadge.textContent = ready ? `${p.model}` : 'No API Key';
     keyBadge.classList.toggle('ok', !!ready);
-  }
-
-  function updateLinkedInBadge(settings) {
-    const auth = settings.linkedinAuth || {};
-    const status = auth.sessionStatus || 'disconnected';
-    const connected = status !== 'disconnected';
-    liBadge.textContent = status === 'oauth_connected' ? 'OAuth Connected' : (connected ? 'Connected' : 'Disconnected');
-    liBadge.classList.toggle('ok', connected);
-    liMemberEl.textContent = connected
-      ? `${auth.member?.name || 'LinkedIn Member'}${auth.member?.headline ? ` · ${auth.member.headline}` : ''}`
-      : 'Click Connect to sign in on LinkedIn';
   }
 
   async function render() {
@@ -59,7 +46,6 @@
       providerSelect.appendChild(opt);
     }
     updateKeyBadge(s);
-    updateLinkedInBadge(s);
   }
 
   toggleEnabled.addEventListener('change', () => saveSettings({ extensionEnabled: toggleEnabled.checked }));
@@ -73,16 +59,6 @@
   providerSelect.addEventListener('change', async () => {
     const next = await saveSettings({ activeProvider: providerSelect.value });
     updateKeyBadge(next);
-  });
-
-  document.getElementById('btn-li-connect').addEventListener('click', () => {
-    chrome.runtime.sendMessage({ action: 'openLinkedInLogin' }, () => {
-      setTimeout(render, 500);
-    });
-  });
-
-  document.getElementById('btn-li-sync').addEventListener('click', () => {
-    chrome.runtime.sendMessage({ action: 'syncLinkedInTabSession' }, () => render());
   });
 
   const openLinkedInOrDrawer = async (url, tabName) => {
